@@ -21,10 +21,10 @@
 //
 // Entrée : le JSON de l'événement sur stdin (`tool_name`, `tool_input`, `agent_type`).
 // Sortie : rien (l'appel continue), ou une décision `deny` avec sa raison.
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync, realpathSync } from 'node:fs';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { controlerEcriture, estDossierUikit } from './format-uikit.mjs';
+import { cheminDansUikit, controlerEcriture } from './format-uikit.mjs';
 
 const PLUGIN = 'figma-ui-kit';
 const AGENTS = new Set(['seiri', 'seiton', 'seiso', 'seiketsu']);
@@ -147,10 +147,33 @@ export function ecritureFigma(code) {
   return null;
 }
 
-/** Vrai si le chemin absolu est dans un dossier `.uikit/`. */
-export function dansUikit(chemin) {
-  if (typeof chemin !== 'string') return false;
-  return chemin.split(/[\\/]/).some(estDossierUikit);
+/**
+ * Chemin réel d'un fichier, où qu'il soit sur la machine : `..` et `.` résolus,
+ * liens symboliques suivis sur la partie qui existe déjà (le fichier lui-même
+ * peut ne pas exister encore). Rien ne dépend de l'endroit où l'utilisateur
+ * range ses chantiers : on lit seulement le chemin donné.
+ */
+export function cheminReel(chemin, cwd = process.cwd()) {
+  if (typeof chemin !== 'string' || chemin === '') return null;
+  const absolu = resolve(isAbsolute(chemin) ? chemin : join(cwd, chemin));
+  let existant = absolu;
+  let suite = [];
+  for (;;) {
+    try {
+      return join(realpathSync(existant), ...suite);
+    } catch {
+      const parent = dirname(existant);
+      if (parent === existant) return absolu;
+      suite = [basename(existant), ...suite];
+      existant = parent;
+    }
+  }
+}
+
+/** Vrai si le fichier est réellement dans un dossier `.uikit/` (chemin réel, pas le texte donné). */
+export function dansUikit(chemin, cwd) {
+  const reel = cheminReel(chemin, cwd);
+  return reel !== null && cheminDansUikit(reel) !== null;
 }
 
 /** Décision pour un événement : `null` pour laisser passer, sinon la raison du refus. */
@@ -160,8 +183,9 @@ export function decider(evenement) {
   const entree = evenement?.tool_input ?? {};
   const etiquette = agent ? `L'agent ${PLUGIN}:${agent}` : PLUGIN;
 
-  if (OUTILS_FICHIERS.has(outil) && dansUikit(entree.file_path)) {
-    const format = controlerEcriture(outil, entree, { inconnusPermis: !agent, agent });
+  const reel = OUTILS_FICHIERS.has(outil) ? cheminReel(entree.file_path, evenement?.cwd) : null;
+  if (reel !== null && cheminDansUikit(reel) !== null) {
+    const format = controlerEcriture(outil, { ...entree, file_path: reel }, { inconnusPermis: !agent, agent });
     return format ? `${etiquette} : écriture refusée. ${format}` : null;
   }
   if (!agent) return null;

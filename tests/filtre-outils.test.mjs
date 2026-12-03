@@ -3,11 +3,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { agentDuPlugin, decider, ecritureFigma, nomCourt, scriptConforme } from '../plugins/figma-ui-kit/hooks/filtre-outils.mjs';
+import { agentDuPlugin, cheminReel, decider, ecritureFigma, nomCourt, scriptConforme } from '../plugins/figma-ui-kit/hooks/filtre-outils.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../plugins/figma-ui-kit/hooks/filtre-outils.mjs', import.meta.url));
 
@@ -227,4 +227,35 @@ test('de bout en bout, Seiri peut lancer un script livré et se voit refuser un 
 
 test('le contrôle d\'écriture continue de s\'appliquer à un script conforme', () => {
   assert.equal(decider({ ...appelSeiri(livre('empreinte')), agent_type: 'figma-ui-kit:seiton' }), null);
+});
+
+test('un chemin qui sort de .uikit/ par .. est refusé aux agents, quel que soit le dossier du chantier', () => {
+  for (const file_path of [
+    '/chantier/.uikit/../src/fichier.js',
+    '/chantier/.uikit/scan/../../src/fichier.js',
+    '/Users/quelquun/Mes projets/client/.uikit/../../.zshrc',
+    'C:/projets/client/.uikit/../src/fichier.js',
+  ]) {
+    const raison = decider({ agent_type: 'figma-ui-kit:seiri', tool_name: 'Write', tool_input: { file_path, content: 'x' }, cwd: '/chantier' });
+    assert.match(raison ?? '', /n'écrit que dans le dossier \.uikit/, file_path);
+  }
+});
+
+test('un lien symbolique qui sort de .uikit/ est refusé aux agents', () => {
+  const racine = mkdtempSync(join(tmpdir(), 'chantier-'));
+  try {
+    mkdirSync(join(racine, '.uikit'));
+    mkdirSync(join(racine, 'src'));
+    symlinkSync(join(racine, 'src'), join(racine, '.uikit', 'lien'));
+    const raison = decider({ agent_type: 'figma-ui-kit:seiton', tool_name: 'Write', tool_input: { file_path: join(racine, '.uikit', 'lien', 'fichier.js'), content: 'x' } });
+    assert.match(raison ?? '', /n'écrit que dans le dossier \.uikit/);
+  } finally {
+    rmSync(racine, { recursive: true, force: true });
+  }
+});
+
+test('cheminReel résout .. et garde un fichier qui n\'existe pas encore', () => {
+  assert.equal(cheminReel('/a/.uikit/scan/../index.json'), '/a/.uikit/index.json');
+  assert.equal(cheminReel('scan/x.json', '/a/.uikit'), '/a/.uikit/scan/x.json');
+  assert.equal(cheminReel(''), null);
 });

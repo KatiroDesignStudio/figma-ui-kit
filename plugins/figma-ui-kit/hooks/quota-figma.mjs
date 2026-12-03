@@ -69,12 +69,24 @@ function lireLimite(dossier) {
   }
 }
 
-function lireLignes(fichier) {
+/** Une ligne du journal, ou `null` si elle est illisible (écrite à moitié, mélangée). */
+function lireLigne(ligne) {
   try {
-    return readFileSync(fichier, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+    return JSON.parse(ligne);
+  } catch {
+    return null;
+  }
+}
+
+/** Lignes lisibles du journal du jour : une ligne abîmée est ignorée, jamais tout le journal. */
+function lireLignes(fichier) {
+  let texte;
+  try {
+    texte = readFileSync(fichier, 'utf8');
   } catch {
     return [];
   }
+  return texte.split('\n').filter(Boolean).map(lireLigne).filter((l) => l !== null);
 }
 
 /** État du jour : appels comptés, limite, pourcentage, refus de Figma. */

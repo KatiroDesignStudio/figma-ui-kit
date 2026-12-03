@@ -454,3 +454,14 @@ test('un écart d\'auto-layout négatif (chevauchement) compte comme une propri�
   assert.equal(ecran.proprietes.total, 1);
   assert.deepEqual(ecran.espacements, { '-10': 1 });
 });
+
+test('plus de 50 instances, lues par lots en parallèle : chaque instance est rangée une fois', async () => {
+  const kit = { id: '1:3', name: 'Kit', children: [{ id: '9:1', type: 'COMPONENT', name: 'Bouton' }] };
+  const instances = Array.from({ length: 123 }, (_, i) => ({
+    id: `3:${i + 1}`, type: 'INSTANCE', name: `I${i}`,
+    mainComponent: i % 3 === 0 ? { id: '8:1', key: 'cle-abc', remote: true, type: 'COMPONENT', name: 'Icon' } : { id: '9:1' },
+  }));
+  const { resultat } = await lancer('compteurs.js', { pageId: '1:1', pagesKit: ['1:3'] }, documentAvec(instances, {}, [kit]));
+
+  assert.deepEqual(resultat.ecrans[0].instances, { total: 123, kit: 82, locales: 0, bibliotheques: { 'cle-abc': 41 } });
+});

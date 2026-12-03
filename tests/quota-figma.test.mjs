@@ -83,3 +83,11 @@ test('la ligne de commande règle la limite et donne l\'état', () => {
   assert.equal(JSON.parse(readFileSync(join(d, 'limite.json'), 'utf8')).parJour, 600);
   assert.match(execFileSync('node', [SCRIPT, '--etat'], { env, encoding: 'utf8' }), /Quota Figma du jour/);
 });
+
+test('une ligne abîmée du journal est ignorée, le compteur ne repart pas à zéro', () => {
+  const d = dossier();
+  writeFileSync(join(d, '2026-11-19.log'), '{"type":"appel"}\n{"type":"appel"}\n{"type":"ap\n{"type":"appel"}\n');
+  assert.equal(etat(d, DATE).appels, 3);
+  traiter(appel(), d, DATE);
+  assert.equal(etat(d, DATE).appels, 4);
+});

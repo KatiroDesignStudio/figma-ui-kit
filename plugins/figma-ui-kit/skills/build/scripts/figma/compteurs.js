@@ -190,9 +190,18 @@ function pageDe(noeud) {
   return courant;
 }
 const nomsBibliothequesBrut = {};
-async function ranger(acc, instance) {
+// Les lectures asynchrones (composant principal, cible d'une surcharge) partent par lots en parallèle :
+// un écran plein d'instances ne les attend plus une par une. Le résultat ne dépend pas de l'ordre.
+const LOT_ASYNC = 50;
+async function parLots(elements, lire) {
+  const lus = [];
+  for (let i = 0; i < elements.length; i += LOT_ASYNC) {
+    lus.push(...await Promise.all(elements.slice(i, i + LOT_ASYNC).map(lire)));
+  }
+  return lus;
+}
+function ranger(acc, principal) {
   acc.instances.total += 1;
-  const principal = await instance.getMainComponentAsync();
   if (principal && principal.remote === true) {
     const cle = principal.key || principal.id;
     incrementer(acc.instances.bibliotheques, cle);
@@ -209,13 +218,10 @@ function visibleJusqua(cible, instance) {
   return true;
 }
 // Seules les modifications locales d'une instance comptent, sur le nœud surchargé.
-async function mesurerSurcharges(acc, instance) {
-  for (const surcharge of Array.isArray(instance.overrides) ? instance.overrides : []) {
-    const cible = await figma.getNodeByIdAsync(surcharge.id);
-    if (!cible || !visibleJusqua(cible, instance)) continue;
-    const champs = new Set(surcharge.overriddenFields || []);
-    mesurerNoeud(acc, cible, (champ) => champs.has(champ), segmentsDe(cible));
-  }
+function mesurerSurcharge(acc, instance, surcharge, cible) {
+  if (!cible || !visibleJusqua(cible, instance)) return;
+  const champs = new Set(surcharge.overriddenFields || []);
+  mesurerNoeud(acc, cible, (champ) => champs.has(champ), segmentsDe(cible));
 }
 function mesurerSimple(acc, noeud) {
   acc.noeuds += 1;
@@ -238,10 +244,12 @@ async function mesurerEcran(cadre) {
     if (noeud.detachedInfo != null) acc.copiesDetachees += 1;
     instances.push(noeud);
   });
-  for (const instance of instances) {
-    await ranger(acc, instance);
-    await mesurerSurcharges(acc, instance);
-  }
+  const principaux = await parLots(instances, (instance) => instance.getMainComponentAsync());
+  principaux.forEach((principal) => ranger(acc, principal));
+  const surcharges = instances.flatMap((instance) => (Array.isArray(instance.overrides) ? instance.overrides : [])
+    .map((surcharge) => ({ instance, surcharge })));
+  const cibles = await parLots(surcharges, ({ surcharge }) => figma.getNodeByIdAsync(surcharge.id));
+  surcharges.forEach(({ instance, surcharge }, k) => mesurerSurcharge(acc, instance, surcharge, cibles[k]));
   const mesure = {
     id: cadre.id, nom: texteSur(cadre.name), largeur: Math.round(cadre.width),
     noeuds: acc.noeuds, proprietes: acc.proprietes,
