@@ -107,7 +107,7 @@ test('un fichier en cours de remplissage passe : seules les clés présentes son
 });
 
 test('fiche du chantier : choix git, date et lien Figma contrôlés', () => {
-  const fiche = { lien: 'https://www.figma.com/design/abc/Mon-fichier', nom: 'Mon fichier', date: '2026-11-26', dossier: '/chantier', git: 'hors-git' };
+  const fiche = { lien: 'https://www.figma.com/design/abc/Mon-fichier', nom: 'Mon fichier', date: '2026-11-26', git: 'hors-git' };
   assert.equal(controler('fichier.json', fiche), null);
   assert.equal(controler('fichier.json', { ...fiche, diagnostic: { date: '2026-11-26', rapport: 'diagnostic-pre-ui-kit.md', partiel: false } }), null);
   assert.match(controler('fichier.json', { ...fiche, git: 'oui' }), /hors-git, versionne, pas-de-depot/);

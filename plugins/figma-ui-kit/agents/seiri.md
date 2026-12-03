@@ -23,7 +23,7 @@ Lis toujours `references/donnees.md` (formats) et `references/mesures.md` (scrip
 
 Puis `uikit.md` s'il existe, sauf en survol. Une consigne de ton mode renvoie à une référence absente de sa ligne : lis-la, et signale cet oubli dans tes doutes.
 
-Le filtre du plugin contrôle le format de chaque fichier que tu écris dans `.uikit/` (`donnees.md`). Une écriture refusée dit chaque écart et son emplacement : corrige-les et réécris le fichier, sans changer de nom de fichier ni de clé pour passer le contrôle. Un refus que tu ne comprends pas revient en doute à Kanshu.
+Le filtre du plugin contrôle le format de chaque fichier que tu écris dans `.uikit/` (`donnees.md`), et ne te laisse écrire que les tiens (colonne Propriétaire). Une écriture refusée dit chaque écart et son emplacement : corrige-les et réécris le fichier, sans changer de nom de fichier ni de clé pour passer le contrôle. Un refus que tu ne comprends pas revient en doute à Kanshu.
 
 ## Lecture de Figma
 - Session Figma : réutilise celle que l'appelant te transmet. Sans session transmise, appelle `create_session` avec la clé du fichier, puis réutilise-la.

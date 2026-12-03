@@ -84,13 +84,15 @@ function controlerCopie(relatif, valeur, source, dossierUikit) {
  * Contrôle d'un contenu destiné à `.uikit/{relatif}` : `null` s'il est conforme,
  * sinon la raison du refus. `dossierUikit` sert aux copies (compteurs-avant.json).
  */
-export function controlerContenu(relatif, texteJson, { dossierUikit, inconnusPermis = false } = {}) {
+export function controlerContenu(relatif, texteJson, { dossierUikit, inconnusPermis = false, agent = null } = {}) {
   const fichier = fichierPour(relatif);
   if (!fichier) {
     if (inconnusPermis) return null;
     return `.uikit/${relatif} n'est pas un fichier du chantier. Fichiers permis (${REFERENCE}) : ${NOMS_DOCUMENTES.join(', ')}.`;
   }
   if (fichier.script) return `.uikit/${relatif} n'est écrit que par ${fichier.script} (node) : lance le script au lieu d'écrire le fichier.`;
+  const proprietaire = refusProprietaire(relatif, fichier, agent);
+  if (proprietaire) return proprietaire;
   let valeur;
   try {
     valeur = JSON.parse(texteJson);
@@ -98,10 +100,27 @@ export function controlerContenu(relatif, texteJson, { dossierUikit, inconnusPer
     return `.uikit/${relatif} n'est pas un JSON valide (${erreur.message}). Réécris le fichier en JSON.`;
   }
   if (fichier.copieDe) return controlerCopie(relatif, valeur, fichier.copieDe, dossierUikit);
-  const ecarts = verifier(valeur, fichier.format);
+  const ecarts = [...verifier(valeur, fichier.format), ...ecartAuteur(fichier, valeur, agent)];
   if (ecarts.length) return resumer(relatif, ecarts);
   const liens = fichier.citations ? ecartsDesCitations(fichier.citations(valeur), lireInventaire(dossierUikit)) : [];
   return liens.length ? resumer(relatif, liens) : null;
+}
+
+const majuscule = (mot) => mot.charAt(0).toUpperCase() + mot.slice(1);
+
+/** Refus d'un agent qui écrit le fichier d'un autre ; `null` s'il en est l'auteur, ou sans agent. */
+function refusProprietaire(relatif, fichier, agent) {
+  if (!agent || !fichier.auteurs || fichier.auteurs.includes(agent)) return null;
+  const qui = fichier.auteurs.length
+    ? `de ${fichier.auteurs.map(majuscule).join(' ou ')}`
+    : 'de la conversation principale (Kanshu, Mitate ou Hairyo)';
+  return `.uikit/${relatif} est le fichier ${qui} : chaque fichier n'a qu'un auteur (${REFERENCE}). Rends ce besoin en doute à Kanshu.`;
+}
+
+/** Écart d'un fichier dont un champ doit nommer l'agent qui l'écrit (`progression.json`). */
+function ecartAuteur(fichier, valeur, agent) {
+  if (!agent || !fichier.champAuteur || valeur?.[fichier.champAuteur] === agent) return [];
+  return [`${fichier.champAuteur} : ${JSON.stringify(valeur?.[fichier.champAuteur])} alors que c'est ${agent} qui écrit le fichier`];
 }
 
 /** Inventaire du chantier, ou `null` s'il est absent ou illisible (rien à recouper). */
@@ -147,11 +166,12 @@ export function contenuApres(outil, entree) {
 
 /**
  * Contrôle d'un Write ou d'un Edit : `null` pour laisser passer, sinon la raison du refus.
- * `inconnusPermis` : un fichier absent de donnees.md passe (conversation principale).
+ * `inconnusPermis` : un fichier absent de donnees.md passe (conversation principale) ;
+ * `agent` : l'agent du plugin qui écrit (`seiri`), contrôlé contre le propriétaire du fichier.
  * Une erreur du contrôle lui-même laisse passer l'écriture, signalée sur stderr :
  * le contrôle ne bloque jamais la session sur une panne qui n'est pas celle du fichier.
  */
-export function controlerEcriture(outil, entree, { inconnusPermis = false } = {}) {
+export function controlerEcriture(outil, entree, { inconnusPermis = false, agent = null } = {}) {
   const relatif = cheminDansUikit(entree?.file_path);
   if (relatif === null) return null;
   try {
@@ -161,7 +181,7 @@ export function controlerEcriture(outil, entree, { inconnusPermis = false } = {}
       if (inconnusPermis && !fichierPour(relatif)) return null;
       return `le texte à remplacer n'est pas tel quel dans .uikit/${relatif} : relis le fichier, puis refais la modification ou réécris le fichier en entier.`;
     }
-    return controlerContenu(relatif, contenu, { dossierUikit: dossierUikitDe(entree.file_path), inconnusPermis });
+    return controlerContenu(relatif, contenu, { dossierUikit: dossierUikitDe(entree.file_path), inconnusPermis, agent });
   } catch (erreur) {
     console.error(`figma-ui-kit, contrôle du format de .uikit/${relatif} indisponible (${erreur.code ?? erreur.message}) : écriture laissée passer.`);
     return null;

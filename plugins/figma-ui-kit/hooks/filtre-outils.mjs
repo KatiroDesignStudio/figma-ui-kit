@@ -14,7 +14,8 @@
 //    aux paramètres près (le texte entre `/*PARAMS*/` et `/*FIN-PARAMS*/`).
 // Pour tout appelant, agents et conversation principale :
 // 5. Format : un Write ou un Edit dans `.uikit/` doit laisser un fichier conforme
-//    à son format (`format-uikit.mjs`, d'après references/donnees.md).
+//    à son format (`format-uikit.mjs`, d'après references/donnees.md). Un agent
+//    n'y écrit que ses propres fichiers.
 // Hors de ces règles, le filtre ne fait rien : la conversation de
 // l'utilisateur garde tous ses outils.
 //
@@ -160,7 +161,7 @@ export function decider(evenement) {
   const etiquette = agent ? `L'agent ${PLUGIN}:${agent}` : PLUGIN;
 
   if (OUTILS_FICHIERS.has(outil) && dansUikit(entree.file_path)) {
-    const format = controlerEcriture(outil, entree, { inconnusPermis: !agent });
+    const format = controlerEcriture(outil, entree, { inconnusPermis: !agent, agent });
     return format ? `${etiquette} : écriture refusée. ${format}` : null;
   }
   if (!agent) return null;

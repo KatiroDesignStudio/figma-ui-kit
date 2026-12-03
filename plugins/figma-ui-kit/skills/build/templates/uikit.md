@@ -2,7 +2,7 @@
 
 Fichier Figma : {lien}
 Plan et siège : {plan}, siège {siège} · quota Figma : {n} appels par jour
-Dossier du chantier : {chemin absolu}
+Documents du chantier : [diagnostic](diagnostic-pre-ui-kit.md){, [accessibilité](accessibilite-rgaa.md) si elle a été faite} · données dans `.uikit/`
 Git : {hors de git, versionné, pas de dépôt}
 Fichier de travail : {ce fichier, copie fournie}
 Mode : {express (d'une seule traite), fin (phase par phase)}

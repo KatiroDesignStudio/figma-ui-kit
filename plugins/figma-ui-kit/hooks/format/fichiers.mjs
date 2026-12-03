@@ -11,6 +11,8 @@ const CONSTAT = motif(/^C\d{3,}$/, 'C et trois chiffres au moins, par exemple C0
 const BLOC = motif(/^B\d{3,}$/, 'B et trois chiffres au moins, par exemple B012');
 const DATE = motif(/^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/, 'date AAAA-MM-JJ, par exemple 2026-11-26');
 const LIEN_FIGMA = motif(/^https:\/\/(www\.)?figma\.com\/\S+$/, 'lien https://www.figma.com/…');
+const CHEMIN_RELATIF = motif(/^(?![\\/])(?![A-Za-z]:)(?!.*(^|[\\/])\.\.([\\/]|$))\S.*$/, 'chemin relatif au dossier du chantier, sans « .. », par exemple diagnostic-pre-ui-kit.md');
+const VERSION = motif(/^\d+\.\d+\.\d+$/, 'version du plugin, par exemple 0.34.0');
 const CRITERE_RGAA = motif(/^\d{1,2}\.\d{1,2}$/, 'numéro de critère RGAA, par exemple 3.2');
 const AGENTS = ['seiri', 'seiton', 'seiso', 'seiketsu'];
 const NOEUDS_CONSTAT = 20;
@@ -66,11 +68,19 @@ const SURVOL = ferme({
   typeProduit: liste(TYPE_PRODUIT),
 });
 
+// Le dossier du chantier n'est jamais noté : c'est celui qui contient .uikit/. Un chemin
+// absolu ne suit pas le chantier d'un ordinateur à l'autre, et il donne le nom de la session.
+const sansDossier = (fiche) => (fiche.dossier !== undefined
+  ? 'retire dossier : le dossier du chantier est celui qui contient .uikit/, il n\'est plus noté' : null);
+
 const FICHE = ferme({
-  lien: LIEN_FIGMA, nom: texte({ nonVide: true }), date: DATE, dossier: texte({ nonVide: true }),
+  lien: LIEN_FIGMA, nom: texte({ nonVide: true }), date: DATE, dossier: libre(),
   git: choix('hors-git', 'versionne', 'pas-de-depot'),
-  diagnostic: nul(element({ date: DATE, rapport: texte({ nonVide: true }), partiel: booleen() }, ['date', 'rapport', 'partiel'])),
-}, ['lien', 'nom', 'date', 'dossier', 'git']);
+  versionPlugin: VERSION,
+  figma: element({ plan: texte({ nonVide: true }), siege: texte({ nonVide: true }), quota: entier({ min: 0 }), periode: choix('jour', 'mois') }, []),
+  documents: element({ diagnostic: CHEMIN_RELATIF, uikit: CHEMIN_RELATIF, accessibilite: CHEMIN_RELATIF }, []),
+  diagnostic: nul(element({ date: DATE, rapport: CHEMIN_RELATIF, partiel: booleen() }, ['date', 'rapport', 'partiel'])),
+}, ['lien', 'nom', 'date', 'git'], [sansDossier]);
 
 const ESPACE = element({ nom: texte(), racine: nul(NOEUD), ecrans: liste(NOEUD) }, ['nom', 'ecrans']);
 
@@ -235,25 +245,27 @@ const NIVEAUX = 'fondations|atomes|molecules|organismes|kit|correction|coherence
  * `nom` : le nom tel que l'écrit donnees.md ; `chemin` : le chemin relatif à .uikit/.
  * `format` : la description du contenu ; `script` : fichier écrit par un script, jamais à la main ;
  * `copieDe` : fichier qui doit être la copie conforme d'un autre ;
- * `citations` : (contenu) => familles citées, recoupées avec scan/inventaire.json.
+ * `citations` : (contenu) => familles citées, recoupées avec scan/inventaire.json ;
+ * `auteurs` : les seuls agents qui écrivent le fichier (liste vide : la conversation principale seule) ;
+ * `champAuteur` : champ qui doit nommer l'agent qui écrit.
  */
 export const FICHIERS = Object.freeze([
-  { nom: 'survol.json', chemin: /^survol\.json$/, format: SURVOL },
-  { nom: 'fichier.json', chemin: /^fichier\.json$/, format: FICHE },
-  { nom: 'perimetre.json', chemin: /^perimetre\.json$/, format: PERIMETRE },
-  { nom: 'perimetre-valide.json', chemin: /^perimetre-valide\.json$/, format: PERIMETRE_VALIDE },
-  { nom: 'scan/index.json', chemin: /^scan\/index\.json$/, format: INDEX_SCAN },
-  { nom: 'scan/inventaire.json', chemin: /^scan\/inventaire\.json$/, format: INVENTAIRE },
-  { nom: 'scan/synthese.json', chemin: /^scan\/synthese\.json$/, format: SYNTHESE },
+  { nom: 'survol.json', chemin: /^survol\.json$/, format: SURVOL, auteurs: ['seiri'] },
+  { nom: 'fichier.json', chemin: /^fichier\.json$/, format: FICHE, auteurs: [] },
+  { nom: 'perimetre.json', chemin: /^perimetre\.json$/, format: PERIMETRE, auteurs: ['seiri'] },
+  { nom: 'perimetre-valide.json', chemin: /^perimetre-valide\.json$/, format: PERIMETRE_VALIDE, auteurs: [] },
+  { nom: 'scan/index.json', chemin: /^scan\/index\.json$/, format: INDEX_SCAN, auteurs: ['seiri'] },
+  { nom: 'scan/inventaire.json', chemin: /^scan\/inventaire\.json$/, format: INVENTAIRE, auteurs: ['seiri'] },
+  { nom: 'scan/synthese.json', chemin: /^scan\/synthese\.json$/, format: SYNTHESE, auteurs: ['seiri'] },
   { nom: 'scan/compteurs.json', chemin: /^scan\/compteurs\.json$/, script: 'scripts/compteurs.mjs' },
-  { nom: 'scan/compteurs-avant.json', chemin: /^scan\/compteurs-avant\.json$/, copieDe: 'scan/compteurs.json' },
-  { nom: 'scan/delta-P{phase}.json', chemin: /^scan\/delta-P\d+\.json$/, format: DELTA },
-  { nom: 'scan/plan-{ecranId}.json', chemin: /^scan\/plan-I?\d+-\d+[\d;-]*\.json$/, format: PLAN_ECRAN, citations: citationsPlan },
-  { nom: 'scan/{pageId}.json', chemin: /^scan\/\d+-\d+\.json$/, format: PAGE_SCAN },
-  { nom: 'verification-{niveau}.json', chemin: new RegExp(`^verification-(${NIVEAUX})\\.json$`), format: VERIFICATION, citations: citationsVerification },
-  { nom: 'accessibilite.json', chemin: /^accessibilite\.json$/, format: ACCESSIBILITE },
-  { nom: 'ids.json', chemin: /^ids\.json$/, format: IDS, citations: citationsIds },
-  { nom: 'progression.json', chemin: /^progression\.json$/, format: PROGRESSION },
+  { nom: 'scan/compteurs-avant.json', chemin: /^scan\/compteurs-avant\.json$/, copieDe: 'scan/compteurs.json', auteurs: [] },
+  { nom: 'scan/delta-P{phase}.json', chemin: /^scan\/delta-P\d+\.json$/, format: DELTA, auteurs: ['seiri'] },
+  { nom: 'scan/plan-{ecranId}.json', chemin: /^scan\/plan-I?\d+-\d+[\d;-]*\.json$/, format: PLAN_ECRAN, citations: citationsPlan, auteurs: ['seiri'] },
+  { nom: 'scan/{pageId}.json', chemin: /^scan\/\d+-\d+\.json$/, format: PAGE_SCAN, auteurs: ['seiri'] },
+  { nom: 'verification-{niveau}.json', chemin: new RegExp(`^verification-(${NIVEAUX})\\.json$`), format: VERIFICATION, citations: citationsVerification, auteurs: ['seiketsu'] },
+  { nom: 'accessibilite.json', chemin: /^accessibilite\.json$/, format: ACCESSIBILITE, auteurs: ['seiri'] },
+  { nom: 'ids.json', chemin: /^ids\.json$/, format: IDS, citations: citationsIds, auteurs: ['seiton', 'seiso'] },
+  { nom: 'progression.json', chemin: /^progression\.json$/, format: PROGRESSION, auteurs: ['seiri', 'seiton', 'seiketsu'], champAuteur: 'agent' },
   { nom: 'journal.jsonl', chemin: /^journal\.jsonl$/, script: 'scripts/journal.mjs' },
 ].map(Object.freeze));
 
