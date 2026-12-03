@@ -52,13 +52,17 @@ claude plugin install figma-ui-kit@katiro-studio
 ```
 Puis ouvre une nouvelle session Claude Code.
 
-**Mettre à jour :**
+**Recevoir les mises à jour automatiquement** (recommandé, une seule fois) : dans Claude Code, tape `/plugin`, ouvre l'onglet **Marketplaces**, choisis `katiro-studio` et active la mise à jour automatique. Claude Code vérifie alors en arrière-plan au début de chaque session, sans consommer de tokens ni d'appels Figma ; la nouvelle version se charge à la session suivante. Sans cette option, un catalogue comme celui-ci ne se met jamais à jour tout seul.
+
+**Mettre à jour à la main :**
 ```bash
 claude plugin marketplace update katiro-studio
 ```
 ```bash
 claude plugin update figma-ui-kit@katiro-studio
 ```
+
+Un chantier commencé avec une version plus ancienne se reprend normalement : l'agent te dit quelle version l'a commencé et laquelle le continue.
 
 ### Utiliser
 
@@ -158,13 +162,17 @@ claude plugin install figma-ui-kit@katiro-studio
 ```
 Then start a new Claude Code session.
 
-**Update:**
+**Get updates automatically** (recommended, once): in Claude Code, type `/plugin`, open the **Marketplaces** tab, pick `katiro-studio` and turn on auto-update. Claude Code then checks in the background at the start of each session, with no token or Figma call cost; the new version loads at the next session. Without this option, a marketplace like this one never updates on its own.
+
+**Update by hand:**
 ```bash
 claude plugin marketplace update katiro-studio
 ```
 ```bash
 claude plugin update figma-ui-kit@katiro-studio
 ```
+
+A project started with an older version resumes normally: the agent tells you which version started it and which one continues it.
 
 ### Use
 
